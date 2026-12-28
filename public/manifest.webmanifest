@@ -1,0 +1,10 @@
+{
+  "name": "Nail by Zhanna",
+  "short_name": "Nail Zhanna",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f7f3ef",
+  "theme_color": "#f6f0ea",
+  "description": "Услуги, портфолио и запись к мастеру Жанне",
+  "icons": []
+}
