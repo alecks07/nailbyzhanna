@@ -346,6 +346,124 @@ input,select,textarea{
  .head,.nav,.card,.item,.notice,.stat,.bottom{background:rgba(248,250,242,.94)!important}
 }
 
+
+/* Responsive layout + readable glass controls: final safeguards */
+html{width:100%;overflow-x:hidden}
+body{min-width:320px;overflow-x:hidden;overflow-wrap:anywhere}
+.wrap{width:min(100%,860px);min-width:0}
+main,.section,.card,.hero,.item,.stat,.notice{min-width:0;max-width:100%}
+h1,h2,h3,h4,p,span,b,label,a{overflow-wrap:anywhere}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.row>*{min-width:0;max-width:100%}
+.row>.title{flex:1 1 190px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+.grid>*{min-width:0}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+.actions>*{min-width:0;max-width:100%}
+.btn{max-width:100%;min-height:44px;white-space:normal;overflow-wrap:anywhere;text-align:center;line-height:1.25}
+.btn.small{min-height:38px}
+input,select,textarea{display:block;min-width:0;max-width:100%;width:100%;font-size:16px;line-height:1.35}
+input[type=checkbox],input[type=radio]{width:20px;min-width:20px;height:20px;min-height:20px;flex:0 0 20px}
+input[type=file]{height:auto;padding:10px}
+textarea{min-height:100px}
+.field{min-width:0}
+.field label{line-height:1.4;overflow-wrap:anywhere}
+.service{min-width:0;align-items:flex-start;flex-wrap:wrap}
+.service>div,.service>span{min-width:0;overflow-wrap:anywhere}
+.service .price,.price{white-space:normal;text-align:right;overflow-wrap:anywhere}
+.checkline{align-items:flex-start;min-width:0;line-height:1.45}
+.checkline input{margin-top:2px}
+#bookingForm .row{align-items:flex-start}
+#bookingForm .row>*{min-width:0}
+#bookingTotal{white-space:nowrap}
+#admin>.row{align-items:center}
+#admin>.grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#appointments .item .row{align-items:flex-start}
+#appointments .item .row>b{flex:1 1 130px}
+#appointments .item .row>.pill{flex:0 0 auto}
+#slotsList .item.row{align-items:center}
+#slotsList .item.row>span{flex:1 1 150px;min-width:0}
+#loginBox{overflow-y:auto;overscroll-behavior:contain}
+#loginBox>.card{width:min(100%,420px)!important;max-height:calc(100dvh - 40px);overflow-y:auto;overscroll-behavior:contain}
+#loginBox .actions>*{flex:1 1 125px}
+.bottom{gap:10px;flex-wrap:wrap;min-height:56px}
+.bottom>span{min-width:0;flex:1 1 160px}
+.bottom>button{flex:0 1 auto;min-height:40px;padding:8px 4px}
+.nav{max-width:100%;overscroll-behavior-x:contain}
+.nav button{flex:0 0 auto;min-height:42px}
+.card,.hero,.item,.stat,.notice,.head,.nav,.bottom,#loginBox>.card{
+  box-shadow:0 8px 24px rgba(37,47,30,.10),inset 0 1px 0 rgba(255,255,255,.55);
+}
+.card{background:rgba(250,251,245,.56)!important}
+.item{background:rgba(248,250,242,.58)!important}
+.stat{background:linear-gradient(145deg,rgba(225,234,211,.62),rgba(248,249,240,.57))!important}
+.notice{background:rgba(244,247,235,.68)!important}
+input,select,textarea{
+  background:rgba(255,255,251,.88)!important;
+  color:#303729!important;
+  border:1px solid rgba(75,91,59,.34)!important;
+  box-shadow:inset 0 1px 3px rgba(43,54,34,.05);
+}
+input::placeholder,textarea::placeholder{color:#626b58!important;opacity:1}
+.field label,.muted,.sub,.eyebrow{color:#505b45}
+.btn.secondary{
+  background:rgba(231,237,221,.78)!important;
+  color:#303b29!important;
+  border:1px solid rgba(75,91,59,.30);
+}
+@media(max-width:560px){
+  .wrap{padding:12px 12px calc(124px + env(safe-area-inset-bottom))}
+  .head{gap:10px;padding:12px!important}
+  .brand{font-size:clamp(23px,6.7vw,29px);line-height:1.15}
+  .eyebrow{font-size:9px;letter-spacing:.14em}
+  .logo{width:44px;height:44px;flex:0 0 44px}
+  .nav{gap:3px;padding:4px;top:5px}
+  .nav button{padding:10px 9px;font-size:12px}
+  .hero{padding:22px 18px;border-radius:20px}
+  .hero .big{font-size:clamp(30px,8.5vw,40px);line-height:1.12}
+  .card{padding:15px;margin:12px 0;border-radius:19px}
+  .card h3{font-size:20px;line-height:1.25}
+  .title{font-size:clamp(24px,7vw,28px);line-height:1.18}
+  .grid,#admin>.grid{grid-template-columns:minmax(0,1fr)}
+  .grid .btn{width:100%}
+  .stat{padding:13px}
+  .stat b{font-size:clamp(21px,6vw,25px);overflow-wrap:anywhere}
+  .service{gap:8px}
+  .service .price{flex:0 1 auto;max-width:46%}
+  .actions>*{flex:1 1 120px}
+  #admin>.row{align-items:flex-start}
+  #admin>.row .title{flex:1 1 100%;margin-bottom:0}
+  #admin>.row .pill{align-self:flex-start}
+  #bookingForm .row{gap:6px}
+  #bookingForm .row>span{flex:1 1 60%}
+  #bookingForm .row>b{flex:0 0 auto}
+  .bottom{padding-left:12px;padding-right:12px;justify-content:center;text-align:center}
+  .bottom>span{flex:1 1 100%;font-size:11px}
+  .bottom>button{flex:1 1 100%;padding:5px}
+  #loginBox{padding:12px}
+  #loginBox>.card{padding:16px}
+}
+@media(min-width:561px) and (max-width:820px){
+  .wrap{padding-left:16px;padding-right:16px}
+  #admin>.grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:360px){
+  .wrap{padding-left:10px;padding-right:10px}
+  .head{padding:10px!important}
+  .brand{font-size:23px}
+  .nav button{padding:9px 7px;font-size:11px}
+  .hero{padding:19px 15px}
+  .card{padding:13px}
+  .actions>*{flex-basis:100%}
+}
+@media(orientation:landscape) and (max-height:500px){
+  #loginBox>.card{max-height:calc(100dvh - 20px)}
+  .bottom{position:static;margin-top:12px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;transition:none!important}
+}
+
 </style>
 </head>
 <body>
