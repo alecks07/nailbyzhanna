@@ -606,23 +606,69 @@ function renderNews(){$('#newsList').innerHTML=db.news.map(n=>`<div class="card"
 function renderPhotos(){$('#galleryList').innerHTML=db.photos.map(p=>`<img class="photo" src="${p.data}" alt="Работа мастера">`).join('')||'<div class="empty" style="grid-column:1/-1">Фотографии скоро появятся.</div>';$('#adminPhotos').innerHTML='<p class="muted">Загрузка фото в облачное хранилище будет подключена следующим этапом.</p>'}
 function renderSettings(){$('#tgLink').href=db.settings.telegram||'https://t.me/';$('#phoneLink').href='tel:'+((db.settings.phone||'').replace(/[^\d+]/g,''));$('#contactText').textContent=db.settings.phone||'Запись и вопросы';$('#addressText').textContent=db.settings.address||'';$('#settingsForm [name=telegram]').value=db.settings.telegram||'';$('#settingsForm [name=phone]').value=db.settings.phone||'';$('#settingsForm [name=address]').value=db.settings.address||''}
 function render(){renderServices();renderRecords();renderSlots();renderPolicies();renderNews();renderPhotos();renderSettings();renderCalendar();renderBookingCalendar()}
-function toLocalParts(iso){let d=new Date(iso);return {date:d.toLocaleDateString('en-CA'),time:d.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',hour12:false})}}
+function toLocalParts(iso){let d=new Date(iso);let date=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');let time=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');return {date,time}}
 async function loadCloud(){
  if(!sb) throw new Error('Не удалось загрузить библиотеку подключения к базе. Проверьте интернет и обновите страницу.');
- const {data:{user}}=await sb.auth.getUser();
+ const status=$('#bookingMessage');
+ if(status) status.textContent='Загружаем услуги и свободные окна…';
+ const {data:{user},error:userError}=await sb.auth.getUser();
+ if(userError) console.warn('Supabase auth:',userError.message);
  owner=false;db.records=[];
- if(user){const own=await sb.from('owner_users').select('user_id').eq('user_id',user.id).maybeSingle();if(own.error)throw own.error;owner=!!own.data;}
+ if(user){
+   const own=await sb.from('owner_users').select('user_id').eq('user_id',user.id).maybeSingle();
+   if(own.error) console.warn('owner_users:',own.error.message);
+   owner=!!own.data;
+ }
  const slotQuery=sb.from('availability_slots').select('*');
- if(!owner)slotQuery.eq('is_open',true);
- const [cg,sv,sl,pol,an]=await Promise.all([sb.from('service_categories').select('*'),sb.from('services').select('*').eq('active',true),slotQuery,sb.from('deposit_rules').select('*').eq('active',true),sb.from('announcements').select('*').eq('active',true)]);
- for(const r of [cg,sv,sl,pol,an])if(r.error)throw r.error;
+ if(!owner) slotQuery.eq('is_open',true);
+ const [cg,sv,sl,pol,an]=await Promise.all([
+   sb.from('service_categories').select('*'),
+   sb.from('services').select('*').eq('active',true),
+   slotQuery,
+   sb.from('deposit_rules').select('*').eq('active',true),
+   sb.from('announcements').select('*').eq('active',true)
+ ]);
+ const loadErrors=[];
+ if(cg.error) loadErrors.push('категории услуг: '+cg.error.message);
+ if(sv.error) loadErrors.push('услуги: '+sv.error.message);
+ if(sl.error) loadErrors.push('свободные окна: '+sl.error.message);
+ if(pol.error) console.warn('deposit_rules:',pol.error.message);
+ if(an.error) console.warn('announcements:',an.error.message);
+
  db.categoryMap=Object.fromEntries((cg.data||[]).map(x=>[x.id,x.name]));
- db.services=(sv.data||[]).map(x=>({id:x.id,category:db.categoryMap[x.category_id]||'Маникюр',name:x.name,price:Number(x.price),note:x.price_note||'',active:x.active}));
- db.slots=(sl.data||[]).map(x=>({...toLocalParts(x.starts_at),id:x.id,starts_at:x.starts_at,ends_at:x.ends_at,is_open:x.is_open,time:toLocalParts(x.starts_at).time}));
- db.policies=(pol.data||[]).map(x=>({id:x.id,title:x.name||'Предоплата',from:x.starts_on,to:x.ends_on,amount:Number(x.amount),days:x.refund_days,enabled:x.active}));
- db.news=(an.data||[]).map(x=>({id:x.id,title:x.title,body:x.content,date:new Date(x.created_at).toLocaleDateString('ru-RU')}));
- if(owner){const [rq,ap]=await Promise.all([sb.from('booking_requests').select('*').order('created_at',{ascending:false}),sb.from('appointments').select('*').eq('status','booked')]);if(rq.error)throw rq.error;if(ap.error)throw ap.error;db.records=(rq.data||[]).map(x=>{let t=x.slot_id?db.slots.find(s=>s.id===x.slot_id):null;return {id:x.id,name:x.client_name,contact:x.client_phone,date:t?.date||'',time:t?.time||'',starts_at:t?.starts_at||null,ends_at:t?.ends_at||null,serviceNames:Array.isArray(x.services)?x.services.map(s=>s.name||s):[],price:Number(x.estimated_total||0),status:({pending:'Заявка',confirmed:'Подтверждена',rejected:'Отклонена',cancelled:'Отменена',completed:'Завершена'})[x.status]||x.status,prepayment:x.deposit_snapshot?{amount:Number(x.deposit_snapshot.amount||0),days:Number(x.deposit_snapshot.refund_days||0),status:x.deposit_snapshot.status||'Ожидается'}:null,note:x.comment,created:x.created_at,slot_id:x.slot_id}});db.records.push(...(ap.data||[]).map(x=>{let t=toLocalParts(x.starts_at);return {id:x.id,name:(x.notes||'').split(' · ')[0]||'Клиент',contact:(x.notes||'').split(' · ').slice(1).join(' · '),date:t.date,time:t.time,starts_at:x.starts_at,ends_at:x.ends_at,serviceNames:Array.isArray(x.services)?x.services.map(s=>s.name||s):[],price:Number(x.total||0),status:'Запись',slot_id:null}}))}
+ if(!sv.error){
+   db.services=(sv.data||[]).map(x=>({id:x.id,category:db.categoryMap[x.category_id]||'Маникюр',name:x.name,price:Number(x.price),note:x.price_note||'',active:x.active}));
+ }
+ if(!sl.error){
+   db.slots=(sl.data||[]).map(x=>({...toLocalParts(x.starts_at),id:x.id,starts_at:x.starts_at,ends_at:x.ends_at,is_open:x.is_open,time:toLocalParts(x.starts_at).time}));
+ }
+ if(!pol.error) db.policies=(pol.data||[]).map(x=>({id:x.id,title:x.name||'Предоплата',from:x.starts_on,to:x.ends_on,amount:Number(x.amount),days:x.refund_days,enabled:x.active}));
+ if(!an.error) db.news=(an.data||[]).map(x=>({id:x.id,title:x.title,body:x.content,date:new Date(x.created_at).toLocaleDateString('ru-RU')}));
+ if(owner){
+   const [rq,ap]=await Promise.all([
+     sb.from('booking_requests').select('*').order('created_at',{ascending:false}),
+     sb.from('appointments').select('*').eq('status','booked')
+   ]);
+   if(rq.error) console.warn('booking_requests:',rq.error.message);
+   if(ap.error) console.warn('appointments:',ap.error.message);
+   db.records=(rq.data||[]).map(x=>{
+     let t=x.slot_id?db.slots.find(s=>s.id===x.slot_id):null;
+     return {id:x.id,name:x.client_name,contact:x.client_phone,date:t?.date||'',time:t?.time||'',starts_at:t?.starts_at||null,ends_at:t?.ends_at||null,serviceNames:Array.isArray(x.services)?x.services.map(s=>s.name||s):[],price:Number(x.estimated_total||0),status:({pending:'Заявка',confirmed:'Подтверждена',rejected:'Отклонена',cancelled:'Отменена',completed:'Завершена'})[x.status]||x.status,prepayment:x.deposit_snapshot?{amount:Number(x.deposit_snapshot.amount||0),days:Number(x.deposit_snapshot.refund_days||0),status:x.deposit_snapshot.status||'Ожидается'}:null,note:x.comment,created:x.created_at,slot_id:x.slot_id};
+   });
+   db.records.push(...(ap.data||[]).map(x=>{
+     let t=toLocalParts(x.starts_at);
+     return {id:x.id,name:(x.notes||'').split(' · ')[0]||'Клиент',contact:(x.notes||'').split(' · ').slice(1).join(' · '),date:t.date,time:t.time,starts_at:x.starts_at,ends_at:x.ends_at,serviceNames:Array.isArray(x.services)?x.services.map(s=>s.name||s):[],price:Number(x.total||0),status:'Запись',slot_id:null};
+   }));
+ }
  render();
+ renderBookingCalendar();
+ if(status){
+   if(loadErrors.length){
+     status.textContent='Не удалось загрузить '+loadErrors.join('; ')+'. Проверьте публичный доступ к каталогу и свободным окнам в Supabase.';
+   }else{
+     status.textContent='Услуги и свободные окна загружены. Выберите услуги и дату.';
+   }
+ }
 }
 async function showError(err){console.error(err);alert('Не удалось выполнить действие: '+(err.message||'ошибка соединения'));}
 $('#bookingForm').addEventListener('submit',async e=>{e.preventDefault();let f=new FormData(e.target),ids=$$('input[name="serviceIds"]:checked').map(x=>x.value);if(!ids.length)return alert('Выберите хотя бы одну услугу.');let date=f.get('date'),time=f.get('time');if(!date)return alert('Выберите дату в календаре.');if(!time)return alert('Выберите свободное время.');let slot=db.slots.find(s=>s.date===date&&s.time===time);if(!slot)return alert('Это время уже недоступно. Обновите страницу и выберите другое.');let chosen=ids.map(id=>db.services.find(s=>s.id===id)).filter(Boolean),policy=activePolicy(date);let payload={client_name:f.get('name'),client_phone:f.get('contact'),slot_id:slot.id,services:chosen.map(s=>({id:s.id,name:s.name,price:s.price})),estimated_total:moneyOf(ids),comment:f.get('note'),status:'pending',deposit_snapshot:policy?{amount:policy.amount,refund_days:policy.days,terms:`Возврат/перенос не позднее чем за ${policy.days} дней`,status:'Ожидается'}:null};let {error}=await sb.rpc('create_booking_request',{p_client_name:payload.client_name,p_client_phone:payload.client_phone,p_slot_id:payload.slot_id,p_services:payload.services,p_estimated_total:payload.estimated_total,p_comment:payload.comment,p_deposit_snapshot:payload.deposit_snapshot});if(error)return showError(error);e.target.reset();$('#bookingTotal').textContent='0 ₽';$('#bookingTime').innerHTML='<option value="">Выберите время</option>';$('#bookingDate').value='';$('#bookingSlots').innerHTML='';$('#bookingSlotsHint').textContent='Сначала выберите дату в календаре.';renderBookingCalendar();$('#prepayNotice').classList.add('hidden');$('#bookingMessage').textContent='Заявка отправлена Жанне. Дождитесь подтверждения.';});
@@ -655,6 +701,7 @@ $('#saveNewPasswordBtn').onclick=async()=>{try{const password=$('#newOwnerPasswo
 
 $('#logout').onclick=async()=>{await sb.auth.signOut();owner=false;db.records=[];renderRecords();page('home')};
 (async()=>{try{if(!sb) throw new Error('Библиотека Supabase не загрузилась. Навигация доступна, но облачные функции временно недоступны.');const recoveryLink=(location.hash.includes('type=recovery')||new URLSearchParams(location.search).get('type')==='recovery'||new URLSearchParams(location.search).has('code'));if(recoveryLink){const {data:{session}}=await sb.auth.getSession();if(session){showAuthPanel('recoveryPanel');$('#recoveryMessage').textContent='Ссылка подтверждена. Введите новый пароль.';}else{showAuthPanel('recoveryPanel');$('#recoveryMessage').textContent='Не удалось подтвердить ссылку. Запросите новое письмо и откройте его сразу после получения.';}}let {data:{user}}=await sb.auth.getUser();if(user){let {data}=await sb.from('owner_users').select('user_id').eq('user_id',user.id).maybeSingle();owner=!!data}await loadCloud()}catch(err){console.error(err);$('#bookingMessage').textContent=err.message||'Не удалось загрузить данные. Проверьте подключение и настройку базы.';}})();
+renderBookingCalendar();
 // Резервная загрузка SDK: если основной CDN недоступен, пробуем unpkg.
 if(!sb){const fallback=document.createElement('script');fallback.src='https://unpkg.com/@supabase/supabase-js@2';fallback.onload=async()=>{try{if(window.supabase){sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);await loadCloud();}}catch(err){showError(err)}};fallback.onerror=()=>{$('#bookingMessage').textContent='Не удалось подключиться к Supabase. Проверьте интернет-соединение и обновите страницу.'};document.head.appendChild(fallback);}
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
